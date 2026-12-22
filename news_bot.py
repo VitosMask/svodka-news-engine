@@ -1,4 +1,3 @@
-import hashlib
 import html
 import json
 import logging
@@ -7,6 +6,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import feedparser
 import requests
@@ -16,63 +16,66 @@ DB_PATH = Path(os.getenv("DATABASE_PATH", ROOT / "news.sqlite3"))
 SOURCES_PATH = ROOT / "config" / "sources.json"
 BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
 CHANNEL_ID = os.getenv("TELEGRAM_CHANNEL_ID")
-MAX_PER_RUN = int(os.getenv("MAX_POSTS_PER_RUN", "5"))
 MAX_AGE_HOURS = int(os.getenv("MAX_AGE_HOURS", "36"))
+MAX_URGENT_PER_RUN = int(os.getenv("MAX_URGENT_PER_RUN", "10"))
+SCHEDULE_CRON = os.getenv("SCHEDULE_CRON", "")
+MSK = ZoneInfo("Europe/Moscow")
+
+# High-confidence urgent markers only. This is a rule-based first version, not an AI fact-checker.
+URGENT_RE = re.compile(
+    r"\b(срочно|экстренно|чрезвычайное происшествие|теракт|"
+    r"массовая стрельба|взрыв|крушение|аварийная посадка|"
+    r"обрушение|эвакуация|ракетн\w* удар|объявлен режим чс|"
+    r"погиб\w*|закрыт аэропорт|перекрыт мост)\b",
+    re.IGNORECASE,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 
-def clean_text(value: str) -> str:
+def clean_text(value):
     value = re.sub(r"<[^>]+>", " ", value or "")
-    value = html.unescape(value)
-    return re.sub(r"\s+", " ", value).strip()
+    return re.sub(r"\s+", " ", html.unescape(value)).strip()
 
 
 def entry_datetime(entry):
     parsed = entry.get("published_parsed") or entry.get("updated_parsed")
-    if parsed:
-        return datetime(*parsed[:6], tzinfo=timezone.utc)
-    return None
+    return datetime(*parsed[:6], tzinfo=timezone.utc) if parsed else None
 
 
 def init_db():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS seen (
-                url TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                source TEXT NOT NULL,
-                seen_at TEXT NOT NULL
-            )
-        """)
+        conn.execute("""CREATE TABLE IF NOT EXISTS seen (
+            url TEXT PRIMARY KEY, title TEXT NOT NULL, source TEXT NOT NULL,
+            seen_at TEXT NOT NULL)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS pending (
+            url TEXT PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL,
+            source TEXT NOT NULL, category TEXT NOT NULL, published TEXT NOT NULL,
+            urgent INTEGER NOT NULL DEFAULT 0, queued_at TEXT NOT NULL)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS state (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL)""")
         conn.commit()
 
 
-def was_seen(url: str) -> bool:
+def state_get(key):
     with sqlite3.connect(DB_PATH) as conn:
-        return conn.execute("SELECT 1 FROM seen WHERE url = ?", (url,)).fetchone() is not None
+        row = conn.execute("SELECT value FROM state WHERE key=?", (key,)).fetchone()
+        return row[0] if row else None
 
 
-def mark_seen(url: str, title: str, source: str):
+def state_set(key, value):
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            "INSERT OR IGNORE INTO seen(url, title, source, seen_at) VALUES (?, ?, ?, ?)",
-            (url, title, source, datetime.now(timezone.utc).isoformat())
-        )
+        conn.execute("INSERT OR REPLACE INTO state(key,value) VALUES (?,?)", (key, value))
         conn.commit()
 
 
-def send_to_telegram(text: str):
+def send_to_telegram(message):
     response = requests.post(
         f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-        json={
-            "chat_id": CHANNEL_ID,
-            "text": text,
-            "parse_mode": "HTML",
-            "disable_web_page_preview": False
-        },
-        timeout=20
+        json={"chat_id": CHANNEL_ID, "text": message, "parse_mode": "HTML",
+              "disable_web_page_preview": False},
+        timeout=25,
     )
     response.raise_for_status()
     payload = response.json()
@@ -81,83 +84,167 @@ def send_to_telegram(text: str):
     return payload
 
 
-def format_post(source: str, title: str, summary: str, url: str, category: str):
-    safe_source = html.escape(source)
-    safe_title = html.escape(title)
-    safe_summary = html.escape(summary[:650])
-    safe_url = html.escape(url, quote=True)
-    safe_category = html.escape(category)
-    body = f"📰 <b>{safe_title}</b>\n\n"
-    if safe_summary:
-        body += f"{safe_summary}\n\n"
-    body += f"📌 {safe_category}\n🗞 Источник: {safe_source}\n<a href=\"{safe_url}\">Читать первоисточник</a>\n\n"
-    body += "<i>СВОДКА — новости без информационного шума</i>"
-    return body
+def format_post(item, urgent=False, hourly=False):
+    title = html.escape(item["title"])
+    summary = html.escape(item["summary"][:700])
+    source = html.escape(item["source"])
+    category = html.escape(item["category"])
+    url = html.escape(item["url"], quote=True)
+
+    if urgent:
+        heading = "🚨 <b>СРОЧНО | сВОДКА</b>"
+        lead = "Появилась срочная информация. Следим за развитием событий."
+    elif hourly:
+        heading = "🥃 <b>сВОДКА | ГЛАВНОЕ ЗА ЧАС</b>"
+        lead = "Самое заметное событие этого часа — коротко и по делу."
+    else:
+        heading = "📰 <b>сВОДКА</b>"
+        lead = "Главное — без лишней воды."
+
+    message = f"{heading}\n\n<b>{title}</b>\n\n"
+    if summary:
+        message += f"{summary}\n\n"
+    message += (
+        f"📍 {category}\n"
+        f"🗞 Источник: {source}\n"
+        f'<a href="{url}">Читать первоисточник</a>\n\n'
+        f"<i>{lead}</i>"
+    )
+    return message
+
+
+def fetch_new_items(sources):
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+    collected = []
+    for source in sources:
+        try:
+            feed = feedparser.parse(
+                source["url"], request_headers={"User-Agent": "SvodkaNewsBot/0.2"}
+            )
+            if feed.bozo and not feed.entries:
+                logging.warning("Feed failed: %s (%s)", source["name"], feed.bozo_exception)
+                continue
+            for entry in feed.entries[:30]:
+                title = clean_text(entry.get("title", ""))
+                url = (entry.get("link") or "").strip()
+                if not title or not url:
+                    continue
+                published = entry_datetime(entry)
+                if published and published < cutoff:
+                    continue
+                summary = clean_text(entry.get("summary", "") or entry.get("description", ""))
+                collected.append({
+                    "source": source["name"], "category": source["category"],
+                    "title": title, "summary": summary, "url": url,
+                    "published": published or datetime.min.replace(tzinfo=timezone.utc),
+                })
+        except Exception:
+            logging.exception("Could not process source %s", source["name"])
+    collected.sort(key=lambda item: item["published"], reverse=True)
+    return collected
+
+
+def queue_new_items(items):
+    with sqlite3.connect(DB_PATH) as conn:
+        for item in items:
+            urgent = bool(URGENT_RE.search(item["title"]))
+            conn.execute(
+                "INSERT OR IGNORE INTO seen(url,title,source,seen_at) VALUES (?,?,?,?)",
+                (item["url"], item["title"], item["source"], datetime.now(timezone.utc).isoformat()),
+            )
+            conn.execute(
+                """INSERT OR IGNORE INTO pending
+                (url,title,summary,source,category,published,urgent,queued_at)
+                VALUES (?,?,?,?,?,?,?,?)""",
+                (item["url"], item["title"], item["summary"], item["source"],
+                 item["category"], item["published"].isoformat(), int(urgent),
+                 datetime.now(timezone.utc).isoformat()),
+            )
+        conn.commit()
+
+
+def pending_items(urgent=None):
+    query = "SELECT url,title,summary,source,category,published,urgent FROM pending"
+    args = ()
+    if urgent is not None:
+        query += " WHERE urgent=?"
+        args = (int(urgent),)
+    query += " ORDER BY urgent DESC, published DESC"
+    with sqlite3.connect(DB_PATH) as conn:
+        rows = conn.execute(query, args).fetchall()
+    return [
+        {"url":r[0],"title":r[1],"summary":r[2],"source":r[3],"category":r[4],
+         "published":r[5],"urgent":bool(r[6])} for r in rows
+    ]
+
+
+def mark_published(url):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM pending WHERE url=?", (url,))
+        conn.commit()
+
+
+def publish_urgent():
+    urgent_items = pending_items(urgent=True)
+    posted = 0
+    for item in urgent_items[:MAX_URGENT_PER_RUN]:
+        try:
+            send_to_telegram(format_post(item, urgent=True))
+            mark_published(item["url"])
+            posted += 1
+            logging.info("Published urgent item: %s", item["title"])
+        except Exception:
+            logging.exception("Urgent publication failed: %s", item["title"])
+    return posted
+
+
+def publish_hourly():
+    now = datetime.now(MSK)
+    slot = now.strftime("%Y-%m-%d-%H")
+    if state_get("last_hourly_slot") == slot:
+        logging.info("Hourly slot %s already published.", slot)
+        return
+    regular_items = pending_items(urgent=False)
+    if not regular_items:
+        logging.info("No queued non-urgent story for hourly slot %s; skipping rather than inventing news.", slot)
+        return
+    item = regular_items[0]
+    send_to_telegram(format_post(item, hourly=True))
+    mark_published(item["url"])
+    state_set("last_hourly_slot", slot)
+    logging.info("Published hourly item: %s", item["title"])
 
 
 def main():
     if not BOT_TOKEN or not CHANNEL_ID:
-        raise RuntimeError("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID in environment secrets.")
+        raise RuntimeError("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID in GitHub Actions secrets.")
 
     init_db()
     sources = json.loads(SOURCES_PATH.read_text(encoding="utf-8"))["sources"]
-    collected = []
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)
+    items = fetch_new_items(sources)
 
-    for source in sources:
-        try:
-            feed = feedparser.parse(source["url"], request_headers={"User-Agent": "SvodkaNewsBot/0.1"})
-            if feed.bozo and not feed.entries:
-                logging.warning("Feed failed: %s (%s)", source["name"], feed.bozo_exception)
-                continue
-            for entry in feed.entries[:20]:
-                title = clean_text(entry.get("title", ""))
-                url = entry.get("link", "").strip()
-                if not title or not url or was_seen(url):
-                    continue
-                published = entry_datetime(entry)
-                if published and published < cutoff:
-                    mark_seen(url, title, source["name"])
-                    continue
-                summary = clean_text(entry.get("summary", "") or entry.get("description", ""))
-                collected.append({
-                    "source": source["name"],
-                    "category": source["category"],
-                    "title": title,
-                    "summary": summary,
-                    "url": url,
-                    "published": published or datetime.min.replace(tzinfo=timezone.utc)
-                })
-        except Exception:
-            logging.exception("Could not process source %s", source["name"])
-
-    collected.sort(key=lambda item: item["published"], reverse=True)
-
-    # On the first run, establish a baseline instead of flooding the channel with old headlines.
     with sqlite3.connect(DB_PATH) as conn:
         known_count = conn.execute("SELECT COUNT(*) FROM seen").fetchone()[0]
+
     if known_count == 0:
-        for item in collected:
-            mark_seen(item["url"], item["title"], item["source"])
-        logging.info("First run: saved %s existing items as baseline; no posts sent.", len(collected))
+        # First run only establishes a baseline; it does not post old headlines.
+        queue_new_items(items)
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("DELETE FROM pending")
+            conn.commit()
+        logging.info("First run baseline saved: %s existing RSS items; no posts sent.", len(items))
         return
 
-    posted = 0
-    for item in collected:
-        if posted >= MAX_PER_RUN:
-            break
-        try:
-            send_to_telegram(format_post(
-                item["source"], item["title"], item["summary"],
-                item["url"], item["category"]
-            ))
-            mark_seen(item["url"], item["title"], item["source"])
-            posted += 1
-            logging.info("Published: %s", item["title"])
-        except Exception:
-            logging.exception("Failed to publish: %s", item["title"])
+    queue_new_items(items)
+    logging.info("Collected %s new RSS items; %s waiting in queue.",
+                 len(items), len(pending_items()))
 
-    logging.info("Run complete. Published %s posts.", posted)
+    urgent_count = publish_urgent()
+    logging.info("Urgent posts sent this run: %s", urgent_count)
+
+    # This cron runs at 03:00–20:00 UTC, which is 06:00–23:00 Moscow time.
+    if SCHEDULE_CRON == "0 3-20 * * *":
+        publish_hourly()
 
 
 if __name__ == "__main__":
