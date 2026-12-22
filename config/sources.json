@@ -124,6 +124,31 @@
       "name": "Москва 24 (Telegram)",
       "url": "https://rsshub.app/telegram/channel/moscow24",
       "category": "Новости и СМИ"
+    },
+    {
+      "name": "Москва 24 (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/infomoscow24",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "Readovka (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/readovkanews",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "Фонтанка (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/fontankaspb",
+      "category": "Регионы"
+    },
+    {
+      "name": "URA.RU (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/uranews",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "E1.RU (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/e1_news",
+      "category": "Регионы"
     }
   ],
   "telegram_watchlist": [
@@ -177,9 +202,33 @@
     },
     {
       "name": "Москва 24",
-      "username": "moscow24",
+      "username": "infomoscow24",
       "category": "Новости и СМИ",
       "discovery": "TGStat"
+    },
+    {
+      "name": "Readovka",
+      "username": "readovkanews",
+      "category": "Новости и СМИ",
+      "discovery": "Медиалогия"
+    },
+    {
+      "name": "Фонтанка",
+      "username": "fontankaspb",
+      "category": "Регионы",
+      "discovery": "Медиалогия"
+    },
+    {
+      "name": "URA.RU",
+      "username": "uranews",
+      "category": "Новости и СМИ",
+      "discovery": "Медиалогия"
+    },
+    {
+      "name": "E1.RU",
+      "username": "e1_news",
+      "category": "Регионы",
+      "discovery": "Медиалогия"
     }
   ]
 }
