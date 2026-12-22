@@ -13,7 +13,7 @@ Telegram news publisher with 24 scheduled editorial slots per day and an urgent-
 
 ## Sources
 - 16 website/media RSS feeds: TASS, RIA Novosti, Interfax, RBC, Kommersant (main, economy and finance), Vedomosti, Lenta.ru, Izvestia, Gazeta.ru, Rossiyskaya Gazeta, Vesti, Moskovsky Komsomolets, Frank Media and the Bank of Russia.
-- 9 Telegram public-channel feeds discovered from the TGStat Russia news/media catalog, routed through RSSHub: RIA Novosti, TASS, RBC News, RT Russian, Mash, Baza, SHOT, Ostorozhno Novosti and Moscow 24.
+- 13 Telegram public-channel feeds discovered from the TGStat Russia news/media catalog, routed through RSSHub: RIA Novosti, TASS, RBC News, RT Russian, Mash, Baza, SHOT, Ostorozhno Novosti and Moscow 24.
 - TGStat is used as a discovery/catalog source, not as verification of individual claims. RSSHub is a third-party bridge; individual channel routes may be unavailable or rate-limited. Feed failures are logged and skipped.
 - Source list is maintained in `config/sources.json`.
 
