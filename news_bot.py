@@ -105,7 +105,7 @@ def send_to_telegram(message, image_url=""):
 
 def format_post(item, urgent=False, hourly=False):
     title = html.escape(item["title"])
-    summary = html.escape(item["summary"][:700])
+    summary = html.escape(item["summary"][:350])
     source = html.escape(item["source"])
     category = html.escape(item["category"])
  
@@ -154,7 +154,7 @@ def fetch_new_items(sources):
                 for enclosure in (entry.get("enclosures", []) or []):
                     candidate = enclosure.get("href") or enclosure.get("url", "")
                     mime = enclosure.get("type", "")
-                    if candidate and (mime.startswith("image/") or re.search(r"\\.(jpg|jpeg|png|webp)(?:\\?|$)", candidate, re.I)):
+                    if candidate and (mime.startswith("image/") or re.search(r"\.(jpg|jpeg|png|webp)(?:\?|$)", candidate, re.I)):
                         image_url = candidate
                         break
                 if not image_url:
