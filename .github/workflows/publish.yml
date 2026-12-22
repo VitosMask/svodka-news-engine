@@ -1,0 +1,44 @@
+name: Svodka RSS Publisher
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: svodka-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore SQLite state
+        uses: actions/cache@v4
+        with:
+          path: news.sqlite3
+          key: svodka-db-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            svodka-db-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run publisher
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          MAX_POSTS_PER_RUN: "5"
+          MAX_AGE_HOURS: "36"
+        run: python news_bot.py
