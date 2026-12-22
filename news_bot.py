@@ -52,7 +52,11 @@ def init_db():
         conn.execute("""CREATE TABLE IF NOT EXISTS pending (
             url TEXT PRIMARY KEY, title TEXT NOT NULL, summary TEXT NOT NULL,
             source TEXT NOT NULL, category TEXT NOT NULL, published TEXT NOT NULL,
-            urgent INTEGER NOT NULL DEFAULT 0, queued_at TEXT NOT NULL)""")
+            urgent INTEGER NOT NULL DEFAULT 0, queued_at TEXT NOT NULL,
+            image_url TEXT NOT NULL DEFAULT '')""")
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(pending)").fetchall()}
+        if "image_url" not in columns:
+            conn.execute("ALTER TABLE pending ADD COLUMN image_url TEXT NOT NULL DEFAULT ''")
         conn.execute("""CREATE TABLE IF NOT EXISTS state (
             key TEXT PRIMARY KEY, value TEXT NOT NULL)""")
         conn.commit()
@@ -70,11 +74,26 @@ def state_set(key, value):
         conn.commit()
 
 
-def send_to_telegram(message):
+def send_to_telegram(message, image_url=""):
+    if image_url:
+        try:
+            response = requests.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/sendPhoto",
+                data={"chat_id": CHANNEL_ID, "photo": image_url,
+                      "caption": message[:1024], "parse_mode": "HTML"},
+                timeout=35,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            if payload.get("ok"):
+                return payload
+            logging.warning("Telegram rejected image; falling back to text: %s", payload)
+        except Exception:
+            logging.exception("Image delivery failed; falling back to text")
     response = requests.post(
         f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
         json={"chat_id": CHANNEL_ID, "text": message, "parse_mode": "HTML",
-              "disable_web_page_preview": False},
+              "disable_web_page_preview": True},
         timeout=25,
     )
     response.raise_for_status()
@@ -89,8 +108,7 @@ def format_post(item, urgent=False, hourly=False):
     summary = html.escape(item["summary"][:700])
     source = html.escape(item["source"])
     category = html.escape(item["category"])
-    url = html.escape(item["url"], quote=True)
-
+ 
     if urgent:
         heading = "🚨 <b>СРОЧНО | сВОДКА</b>"
         lead = "Появилась срочная информация. Следим за развитием событий."
@@ -106,8 +124,7 @@ def format_post(item, urgent=False, hourly=False):
         message += f"{summary}\n\n"
     message += (
         f"📍 {category}\n"
-        f"🗞 Источник: {source}\n"
-        f'<a href="{url}">Читать первоисточник</a>\n\n'
+        f"🗞 Источник: {source}\n\n"
         f"<i>{lead}</i>"
     )
     return message
@@ -133,9 +150,21 @@ def fetch_new_items(sources):
                 if published and published < cutoff:
                     continue
                 summary = clean_text(entry.get("summary", "") or entry.get("description", ""))
+                image_url = ""
+                for enclosure in (entry.get("enclosures", []) or []):
+                    candidate = enclosure.get("href") or enclosure.get("url", "")
+                    mime = enclosure.get("type", "")
+                    if candidate and (mime.startswith("image/") or re.search(r"\\.(jpg|jpeg|png|webp)(?:\\?|$)", candidate, re.I)):
+                        image_url = candidate
+                        break
+                if not image_url:
+                    media = entry.get("media_thumbnail", []) or entry.get("media_content", []) or []
+                    if media:
+                        image_url = media[0].get("url", "")
                 collected.append({
                     "source": source["name"], "category": source["category"],
                     "title": title, "summary": summary, "url": url,
+                    "image_url": image_url,
                     "published": published or datetime.min.replace(tzinfo=timezone.utc),
                 })
         except Exception:
@@ -154,17 +183,17 @@ def queue_new_items(items):
             )
             conn.execute(
                 """INSERT OR IGNORE INTO pending
-                (url,title,summary,source,category,published,urgent,queued_at)
-                VALUES (?,?,?,?,?,?,?,?)""",
+                (url,title,summary,source,category,published,urgent,queued_at,image_url)
+                VALUES (?,?,?,?,?,?,?,?,?)""",
                 (item["url"], item["title"], item["summary"], item["source"],
                  item["category"], item["published"].isoformat(), int(urgent),
-                 datetime.now(timezone.utc).isoformat()),
+                 datetime.now(timezone.utc).isoformat(), item.get("image_url", "")),
             )
         conn.commit()
 
 
 def pending_items(urgent=None):
-    query = "SELECT url,title,summary,source,category,published,urgent FROM pending"
+    query = "SELECT url,title,summary,source,category,published,urgent,image_url FROM pending"
     args = ()
     if urgent is not None:
         query += " WHERE urgent=?"
@@ -174,7 +203,7 @@ def pending_items(urgent=None):
         rows = conn.execute(query, args).fetchall()
     return [
         {"url":r[0],"title":r[1],"summary":r[2],"source":r[3],"category":r[4],
-         "published":r[5],"urgent":bool(r[6])} for r in rows
+         "published":r[5],"urgent":bool(r[6]),"image_url":r[7]} for r in rows
     ]
 
 
@@ -189,7 +218,7 @@ def publish_urgent():
     posted = 0
     for item in urgent_items[:MAX_URGENT_PER_RUN]:
         try:
-            send_to_telegram(format_post(item, urgent=True))
+            send_to_telegram(format_post(item, urgent=True), item.get("image_url", ""))
             mark_published(item["url"])
             posted += 1
             logging.info("Published urgent item: %s", item["title"])
@@ -209,7 +238,7 @@ def publish_scheduled():
         logging.info("No queued non-urgent story for slot %s; skipping rather than inventing news.", slot)
         return
     item = regular_items[0]
-    send_to_telegram(format_post(item, hourly=True))
+    send_to_telegram(format_post(item, hourly=True), item.get("image_url", ""))
     mark_published(item["url"])
     state_set("last_scheduled_slot", slot)
     logging.info("Published scheduled item for %s: %s", slot, item["title"])
