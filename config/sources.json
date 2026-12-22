@@ -1,0 +1,39 @@
+{
+  "sources": [
+    {
+      "name": "ТАСС",
+      "url": "https://tass.ru/rss/v2.xml",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "РИА Новости",
+      "url": "https://ria.ru/export/rss2/archive/index.xml",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Интерфакс",
+      "url": "https://www.interfax.ru/rss.asp",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Коммерсантъ",
+      "url": "https://www.kommersant.ru/RSS/news.xml",
+      "category": "Экономика и общество"
+    },
+    {
+      "name": "Лента.ру",
+      "url": "https://lenta.ru/rss",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Российская газета",
+      "url": "https://rg.ru/xml/index.xml",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Ведомости",
+      "url": "https://www.vedomosti.ru/rss/news",
+      "category": "Экономика"
+    }
+  ]
+}
