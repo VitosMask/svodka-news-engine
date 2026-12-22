@@ -5,8 +5,10 @@ on:
   schedule:
     # Monitor RSS for urgent stories every 10 minutes, including quiet hours.
     - cron: "*/10 * * * *"
-    # One scheduled editorial post each hour, 06:00–23:00 Moscow time (UTC+3).
+    # One post each hour from 06:00 through 23:00 Moscow time (UTC+3).
     - cron: "0 3-20 * * *"
+    # Second posts at 08:30, 12:30, 18:30, 19:30, 20:30 and 21:30 MSK.
+    - cron: "30 5,9,15-18 * * *"
 
 permissions:
   contents: read
