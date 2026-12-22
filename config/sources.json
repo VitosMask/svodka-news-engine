@@ -16,13 +16,33 @@
       "category": "Россия и мир"
     },
     {
+      "name": "РБК",
+      "url": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss",
+      "category": "Экономика и общество"
+    },
+    {
       "name": "Коммерсантъ",
       "url": "https://www.kommersant.ru/RSS/news.xml",
       "category": "Экономика и общество"
     },
     {
+      "name": "Ведомости",
+      "url": "https://www.vedomosti.ru/rss/news",
+      "category": "Экономика"
+    },
+    {
       "name": "Лента.ру",
       "url": "https://lenta.ru/rss",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Известия",
+      "url": "https://iz.ru/xml/rss/all.xml",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Газета.Ru",
+      "url": "https://www.gazeta.ru/export/rss/first.xml",
       "category": "Россия и мир"
     },
     {
@@ -31,9 +51,90 @@
       "category": "Россия и мир"
     },
     {
-      "name": "Ведомости",
-      "url": "https://www.vedomosti.ru/rss/news",
+      "name": "Вести.Ru",
+      "url": "https://www.vesti.ru/vesti.rss",
+      "category": "Россия и мир"
+    },
+    {
+      "name": "Московский комсомолец",
+      "url": "https://www.mk.ru/rss/index.xml",
+      "category": "Россия и регионы"
+    },
+    {
+      "name": "Frank Media",
+      "url": "https://frankmedia.ru/feed",
+      "category": "Финансы"
+    },
+    {
+      "name": "Банк России",
+      "url": "https://www.cbr.ru/rss/RssNews",
+      "category": "Экономика и финансы"
+    },
+    {
+      "name": "Коммерсантъ — Экономика",
+      "url": "https://www.kommersant.ru/RSS/section-economics.xml",
       "category": "Экономика"
+    },
+    {
+      "name": "Коммерсантъ — Финансы",
+      "url": "https://www.kommersant.ru/RSS/section-finance.xml",
+      "category": "Финансы"
+    }
+  ],
+  "telegram_watchlist": [
+    {
+      "name": "РИА Новости",
+      "username": "rian_ru",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "ТАСС",
+      "username": "tass_agency",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "РБК. Новости. Главное",
+      "username": "rbc_news",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "RT на русском",
+      "username": "rt_russian",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "Mash",
+      "username": "mash",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "Baza",
+      "username": "bazabazon",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "SHOT",
+      "username": "shot_shot",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "Осторожно, новости",
+      "username": "ostorozhno_novosti",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
+    },
+    {
+      "name": "Москва 24",
+      "username": "moscow24",
+      "category": "Новости и СМИ",
+      "discovery": "TGStat"
     }
   ]
 }
