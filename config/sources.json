@@ -79,6 +79,51 @@
       "name": "Коммерсантъ — Финансы",
       "url": "https://www.kommersant.ru/RSS/section-finance.xml",
       "category": "Финансы"
+    },
+    {
+      "name": "РИА Новости (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/rian_ru",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "ТАСС (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/tass_agency",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "РБК. Новости. Главное (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/rbc_news",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "RT на русском (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/rt_russian",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "Mash (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/mash",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "Baza (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/bazabazon",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "SHOT (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/shot_shot",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "Осторожно, новости (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/ostorozhno_novosti",
+      "category": "Новости и СМИ"
+    },
+    {
+      "name": "Москва 24 (Telegram)",
+      "url": "https://rsshub.app/telegram/channel/moscow24",
+      "category": "Новости и СМИ"
     }
   ],
   "telegram_watchlist": [
