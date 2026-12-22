@@ -3,7 +3,10 @@ name: Svodka RSS Publisher
 on:
   workflow_dispatch:
   schedule:
+    # Monitor RSS for urgent stories every 10 minutes, including quiet hours.
     - cron: "*/10 * * * *"
+    # One scheduled editorial post each hour, 06:00–23:00 Moscow time (UTC+3).
+    - cron: "0 3-20 * * *"
 
 permissions:
   contents: read
@@ -39,6 +42,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-          MAX_POSTS_PER_RUN: "5"
           MAX_AGE_HOURS: "36"
+          MAX_URGENT_PER_RUN: "10"
+          SCHEDULE_CRON: ${{ github.event.schedule }}
         run: python news_bot.py
