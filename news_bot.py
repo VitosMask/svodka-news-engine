@@ -198,21 +198,21 @@ def publish_urgent():
     return posted
 
 
-def publish_hourly():
+def publish_scheduled():
     now = datetime.now(MSK)
-    slot = now.strftime("%Y-%m-%d-%H")
-    if state_get("last_hourly_slot") == slot:
-        logging.info("Hourly slot %s already published.", slot)
+    slot = now.strftime("%Y-%m-%d-%H-%M")
+    if state_get("last_scheduled_slot") == slot:
+        logging.info("Scheduled slot %s already published.", slot)
         return
     regular_items = pending_items(urgent=False)
     if not regular_items:
-        logging.info("No queued non-urgent story for hourly slot %s; skipping rather than inventing news.", slot)
+        logging.info("No queued non-urgent story for slot %s; skipping rather than inventing news.", slot)
         return
     item = regular_items[0]
     send_to_telegram(format_post(item, hourly=True))
     mark_published(item["url"])
-    state_set("last_hourly_slot", slot)
-    logging.info("Published hourly item: %s", item["title"])
+    state_set("last_scheduled_slot", slot)
+    logging.info("Published scheduled item for %s: %s", slot, item["title"])
 
 
 def main():
@@ -242,9 +242,12 @@ def main():
     urgent_count = publish_urgent()
     logging.info("Urgent posts sent this run: %s", urgent_count)
 
-    # This cron runs at 03:00–20:00 UTC, which is 06:00–23:00 Moscow time.
-    if SCHEDULE_CRON == "0 3-20 * * *":
-        publish_hourly()
+    # UTC cron slots converted to Moscow time (UTC+3):
+    # Every hour 06:00–23:00 MSK, plus second posts at 08:30,
+    # 12:30, 18:30, 19:30, 20:30 and 21:30 MSK.
+    scheduled_crons = {"0 3-20 * * *", "30 5,9,15-18 * * *"}
+    if SCHEDULE_CRON in scheduled_crons:
+        publish_scheduled()
 
 
 if __name__ == "__main__":
