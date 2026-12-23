@@ -264,9 +264,26 @@ def publish_urgent():
     return posted
 
 
-def publish_scheduled():
-    now = datetime.now(MSK)
-    slot = now.strftime("%Y-%m-%d-%H-%M")
+def due_scheduled_slot(now):
+    """
+    Return the most recent planned Moscow-time slot if this run is no more
+    than 20 minutes late. The 10-minute polling schedule acts as a fallback
+    when GitHub delays or misses a dedicated hourly cron event.
+    """
+    planned = []
+    if 6 <= now.hour <= 23:
+        planned.append(now.replace(minute=0, second=0, microsecond=0))
+    if now.hour in {8, 12, 18, 19, 20, 21}:
+        planned.append(now.replace(minute=30, second=0, microsecond=0))
+    eligible = [
+        slot for slot in planned
+        if timedelta(0) <= now - slot <= timedelta(minutes=20)
+    ]
+    return max(eligible) if eligible else None
+
+
+def publish_scheduled(slot_time):
+    slot = slot_time.strftime("%Y-%m-%d-%H-%M")
     if state_get("last_scheduled_slot") == slot:
         logging.info("Scheduled slot %s already published.", slot)
         return
@@ -286,6 +303,11 @@ def main():
         raise RuntimeError("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID in GitHub Actions secrets.")
 
     init_db()
+    now_msk = datetime.now(MSK)
+    logging.info(
+        "Run diagnostics: event cron=%r; UTC=%s; Moscow=%s",
+        SCHEDULE_CRON, datetime.now(timezone.utc).isoformat(), now_msk.isoformat()
+    )
     sources = json.loads(SOURCES_PATH.read_text(encoding="utf-8"))["sources"]
     items = fetch_new_items(sources)
 
@@ -311,9 +333,13 @@ def main():
     # UTC cron slots converted to Moscow time (UTC+3):
     # Every hour 06:00–23:00 MSK, plus second posts at 08:30,
     # 12:30, 18:30, 19:30, 20:30 and 21:30 MSK.
-    scheduled_crons = {"0 3-20 * * *", "30 5,9,15-18 * * *"}
+    scheduled_crons = {"0 3-20 * * *", "30 5,9,15-18 * * *", "*/10 * * * *"}
     if SCHEDULE_CRON in scheduled_crons:
-        publish_scheduled()
+        due_slot = due_scheduled_slot(datetime.now(MSK))
+        if due_slot:
+            publish_scheduled(due_slot)
+        else:
+            logging.info("No planned publication slot is due in the current 20-minute recovery window.")
 
 
 if __name__ == "__main__":
