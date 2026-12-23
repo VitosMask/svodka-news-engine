@@ -1,3 +1,4 @@
+import difflib
 import html
 import json
 import logging
@@ -26,7 +27,7 @@ URGENT_RE = re.compile(
     r"\b(срочно|экстренно|чрезвычайное происшествие|теракт|"
     r"массовая стрельба|взрыв|крушение|аварийная посадка|"
     r"обрушение|эвакуация|ракетн\w* удар|объявлен режим чс|"
-    r"погиб\w*|закрыт аэропорт|перекрыт мост)\b",
+    r"закрыт аэропорт|перекрыт мост|режим беспилотной опасности)\b",
     re.IGNORECASE,
 )
 
@@ -41,6 +42,25 @@ def clean_text(value):
 def entry_datetime(entry):
     parsed = entry.get("published_parsed") or entry.get("updated_parsed")
     return datetime(*parsed[:6], tzinfo=timezone.utc) if parsed else None
+
+
+def normalized_title(value):
+    value = (value or "").lower().replace("ё", "е")
+    value = re.sub(r"[^а-яa-z0-9]+", " ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def is_duplicate_title(title, known_titles):
+    candidate = normalized_title(title)
+    if len(candidate) < 18:
+        return False
+    for known in known_titles:
+        other = normalized_title(known)
+        if candidate == other:
+            return True
+        if min(len(candidate), len(other)) >= 24 and difflib.SequenceMatcher(None, candidate, other).ratio() >= 0.90:
+            return True
+    return False
 
 
 def init_db():
@@ -176,11 +196,26 @@ def fetch_new_items(sources):
 
 def queue_new_items(items):
     with sqlite3.connect(DB_PATH) as conn:
+        recent_titles = [row[0] for row in conn.execute(
+            "SELECT title FROM seen WHERE seen_at >= ?",
+            ((datetime.now(timezone.utc) - timedelta(hours=MAX_AGE_HOURS)).isoformat(),)
+        ).fetchall()]
         for item in items:
+            existing = conn.execute("SELECT 1 FROM seen WHERE url=?", (item["url"],)).fetchone()
+            if existing:
+                continue
+            if is_duplicate_title(item["title"], recent_titles):
+                logging.info("Skipped near-duplicate headline: %s", item["title"])
+                conn.execute(
+                    "INSERT OR IGNORE INTO seen(url,title,source,seen_at) VALUES (?,?,?,?)",
+                    (item["url"], item["title"], item["source"], datetime.now(timezone.utc).isoformat()),
+                )
+                continue
             urgent = bool(URGENT_RE.search(item["title"]))
+            seen_at = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 "INSERT OR IGNORE INTO seen(url,title,source,seen_at) VALUES (?,?,?,?)",
-                (item["url"], item["title"], item["source"], datetime.now(timezone.utc).isoformat()),
+                (item["url"], item["title"], item["source"], seen_at),
             )
             conn.execute(
                 """INSERT OR IGNORE INTO pending
@@ -188,8 +223,9 @@ def queue_new_items(items):
                 VALUES (?,?,?,?,?,?,?,?,?)""",
                 (item["url"], item["title"], item["summary"], item["source"],
                  item["category"], item["published"].isoformat(), int(urgent),
-                 datetime.now(timezone.utc).isoformat(), item.get("image_url", "")),
+                 seen_at, item.get("image_url", "")),
             )
+            recent_titles.append(item["title"])
         conn.commit()
 
 
