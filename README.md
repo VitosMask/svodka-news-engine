@@ -25,7 +25,8 @@ Telegram news publisher with 24 scheduled editorial slots per day and an urgent-
 - RSS descriptions are source-provided excerpts, not independently verified text.
 
 ## Important limitations
-- The urgent classifier is keyword-based, not an AI fact-checker.
+- The urgent classifier is keyword-based, not an AI fact-checker; a death mention by itself no longer makes a story urgent.
+- Similar headlines from different feeds are filtered using normalized title similarity; this reduces repeats but can occasionally suppress two genuinely related stories.
 - Feed images and RSSHub availability vary by source; some posts will be text-only.
 - This MVP does not yet independently verify claims across multiple outlets or detect semantic duplicates across different URLs.
 - GitHub Actions scheduled jobs can be delayed. SQLite cache persistence remains a lightweight MVP approach.
