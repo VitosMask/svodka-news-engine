@@ -39,7 +39,7 @@ Repository secrets:
 The bot must be an administrator of the Telegram channel with permission to post.
 
 ## Workflow
-- `*/10 * * * *`: poll all configured feeds and publish urgent matches.
+- `*/10 * * * *`: poll all configured feeds and publish urgent matches; this run also recovers a missed regular slot if it is no more than 20 minutes late.
 - `0 3-20 * * *`: hourly slots, 06:00–23:00 MSK.
 - `30 5,9,15-18 * * *`: second posts at 08:30, 12:30, 18:30, 19:30, 20:30 and 21:30 MSK.
 - `workflow_dispatch`: manual test run; urgent queue is processed, but no regular scheduled post is forced.
