@@ -111,7 +111,7 @@ def format_post(item, urgent=False, hourly=False):
  
     if urgent:
         heading = "🚨 <b>СРОЧНО | сВОДКА</b>"
-        lead = "Появилась срочная информация. Следим за развитием событий."
+        lead = ""
     elif hourly:
         heading = "🥃 <b>сВОДКА | ГЛАВНОЕ ЗА ЧАС</b>"
         lead = "Самое заметное событие этого часа — коротко и по делу."
@@ -124,9 +124,10 @@ def format_post(item, urgent=False, hourly=False):
         message += f"{summary}\n\n"
     message += (
         f"📍 {category}\n"
-        f"🗞 Источник: {source}\n\n"
-        f"<i>{lead}</i>"
+        f"🗞 Источник: {source}"
     )
+    if lead:
+        message += f"\n\n<i>{lead}</i>"
     return message
 
 
