@@ -3,12 +3,9 @@ name: Svodka RSS Publisher
 on:
   workflow_dispatch:
   schedule:
-    # Monitor RSS for urgent stories every 10 minutes, including quiet hours.
-    - cron: "*/10 * * * *"
-    # One post each hour from 06:00 through 23:00 Moscow time (UTC+3).
-    - cron: "0 3-20 * * *"
-    # Second posts at 08:30, 12:30, 18:30, 19:30, 20:30 and 21:30 MSK.
-    - cron: "30 5,9,15-18 * * *"
+    # Poll every five minutes; the bot publishes only when a Moscow-time slot is due.
+    # This also recovers a delayed/missed hourly trigger within the 20-minute window.
+    - cron: "*/5 * * * *"
 
 permissions:
   contents: read
