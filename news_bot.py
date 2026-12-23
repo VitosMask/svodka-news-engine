@@ -267,7 +267,7 @@ def publish_urgent():
 def due_scheduled_slot(now):
     """
     Return the most recent planned Moscow-time slot if this run is no more
-    than 20 minutes late. The 10-minute polling schedule acts as a fallback
+    than 20 minutes late. The 5-minute polling schedule acts as a fallback
     when GitHub delays or misses a dedicated hourly cron event.
     """
     planned = []
@@ -333,7 +333,7 @@ def main():
     # UTC cron slots converted to Moscow time (UTC+3):
     # Every hour 06:00–23:00 MSK, plus second posts at 08:30,
     # 12:30, 18:30, 19:30, 20:30 and 21:30 MSK.
-    scheduled_crons = {"0 3-20 * * *", "30 5,9,15-18 * * *", "*/10 * * * *"}
+    scheduled_crons = {"*/5 * * * *"}
     if SCHEDULE_CRON in scheduled_crons:
         due_slot = due_scheduled_slot(datetime.now(MSK))
         if due_slot:
